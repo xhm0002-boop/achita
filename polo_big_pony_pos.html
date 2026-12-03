@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POLO BIG PONY POS - ระบบขายหน้าร้านและจัดการสต็อก</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Prompt', sans-serif; background-color: #F4F5F7; }
+        .font-serif-brand { font-family: 'Playfair Display', serif; }
+        @media print {
+            body * { visibility: hidden; }
+            #receipt-print-area, #receipt-print-area * { visibility: visible; }
+            #receipt-print-area { position: fixed; left: 0; top: 0; width: 100%; background: white; padding: 20px; }
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- Navbar -->
+    <nav class="bg-[#0F1E36] text-white shadow-lg sticky top-0 z-40 border-b-2 border-[#C5A059]">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-[#C5A059] text-[#0F1E36] flex items-center justify-center font-serif-brand font-bold text-xl shadow">
+                    RL
+                </div>
+                <div>
+                    <h1 class="font-serif-brand text-xl font-bold tracking-wider text-[#C5A059]">POLO BIG PONY</h1>
+                    <p class="text-xs text-slate-300">Boutique Point of Sale & Inventory</p>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="switchTab('pos')" id="tab-pos" class="px-4 py-2 rounded-lg text-sm font-medium bg-[#C5A059] text-[#0F1E36] font-semibold transition">
+                    🛍️ หน้าร้าน (POS)
+                </button>
+                <button onclick="switchTab('admin')" id="tab-admin" class="px-4 py-2 rounded-lg text-sm font-medium bg-[#1A2F50] text-white hover:bg-[#25406B] transition">
+                    ⚙️ หลังบ้าน (Admin)
+                </button>
+                <button onclick="switchTab('history')" id="tab-history" class="px-4 py-2 rounded-lg text-sm font-medium bg-[#1A2F50] text-white hover:bg-[#25406B] transition">
+                    🧾 ประวัติการขาย / สลิป
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+
+        <!-- ================= VIEW 1: POS ================= -->
+        <div id="view-pos" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left: Product Catalog -->
+            <div class="lg:col-span-8 space-y-4">
+                <!-- Search & Filter -->
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row gap-3 justify-between">
+                    <input type="text" id="search-input" onkeyup="renderPOS()" placeholder="🔍 ค้นหารุ่นเสื้อ, สี, ไซส์..." class="w-full sm:w-64 px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#0F1E36]">
+                    <div class="flex flex-wrap gap-1.5" id="category-filters">
+                        <button onclick="filterCategory('ALL')" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#0F1E36] text-white">ทั้งหมด</button>
+                        <button onclick="filterCategory('Classic Fit')" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">Classic Fit</button>
+                        <button onclick="filterCategory('Slim Fit')" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">Slim Fit</button>
+                        <button onclick="filterCategory('Custom Slim Fit')" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">Custom Slim</button>
+                        <button onclick="filterCategory('Limited Edition')" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">Limited Edition</button>
+                    </div>
+                </div>
+
+                <!-- Product Grid -->
+                <div id="pos-product-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+            </div>
+
+            <!-- Right: Cart & Checkout -->
+            <div class="lg:col-span-4">
+                <div class="bg-white rounded-xl shadow-md border border-slate-200 p-5 sticky top-20">
+                    <div class="flex justify-between items-center border-b pb-3 mb-3">
+                        <h2 class="font-bold text-lg text-[#0F1E36]">🛒 ตะกร้าสินค้า</h2>
+                        <button onclick="clearCart()" class="text-xs text-red-600 hover:underline">ล้างตะกร้า</button>
+                    </div>
+
+                    <div id="cart-items" class="space-y-3 max-h-80 overflow-y-auto pr-1 mb-4">
+                        <p class="text-center text-slate-400 text-sm py-8">ยังไม่มีสินค้าในตะกร้า</p>
+                    </div>
+
+                    <!-- VAT Toggle & Summary -->
+                    <div class="border-t pt-3 space-y-2 text-sm">
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600">คิดภาษี VAT 7%</span>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="vat-toggle" onchange="renderCart()" class="sr-only peer" checked>
+                                <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-[#0F1E36]"></div>
+                            </label>
+                        </div>
+                        <div class="flex justify-between text-slate-600">
+                            <span>รวมเป็นเงิน (Subtotal)</span>
+                            <span id="cart-subtotal">฿0.00</span>
+                        </div>
+                        <div class="flex justify-between text-slate-600">
+                            <span>ภาษีมูลค่าเพิ่ม (VAT 7%)</span>
+                            <span id="cart-vat">฿0.00</span>
+                        </div>
+                        <div class="flex justify-between text-lg font-bold text-[#0F1E36] border-t pt-2">
+                            <span>ยอดสุทธิ</span>
+                            <span id="cart-total" class="text-[#800020]">฿0.00</span>
+                        </div>
+                    </div>
+
+                    <button onclick="openPaymentModal()" id="checkout-btn" disabled class="w-full mt-4 py-3 rounded-xl font-bold text-white bg-[#0F1E36] hover:bg-[#1C355E] disabled:bg-slate-300 disabled:cursor-not-allowed transition shadow">
+                        ชำระเงิน (Checkout)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= VIEW 2: ADMIN ================= -->
+        <div id="view-admin" class="hidden space-y-6">
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500">ยอดขายรวมทั้งหมด</p>
+                    <p id="stat-revenue" class="text-2xl font-bold text-[#0F1E36] mt-1">฿0.00</p>
+                </div>
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500">จำนวนบิลที่ขายได้</p>
+                    <p id="stat-orders" class="text-2xl font-bold text-[#C5A059] mt-1">0 บิล</p>
+                </div>
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500">สต็อกเสื้อคงเหลือรวม</p>
+                    <p id="stat-stock" class="text-2xl font-bold text-[#800020] mt-1">0 ตัว</p>
+                </div>
+            </div>
+
+            <!-- Add/Edit Product Form -->
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 id="form-title" class="text-lg font-bold text-[#0F1E36]">➕ เพิ่มเสื้อโปโลรุ่นใหม่</h2>
+                    <button onclick="resetDefaultData()" class="text-xs px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700">🔄 รีเซ็ตข้อมูลเริ่มต้น</button>
+                </div>
+                <form onsubmit="saveProduct(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+                    <input type="hidden" id="prod-id">
+                    <div class="lg:col-span-2">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อรุ่นสินค้า</label>
+                        <input type="text" id="prod-name" required placeholder="เช่น Big Pony Mesh Polo" class="w-full px-3 py-2 border rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ทรงเสื้อ (Fit)</label>
+                        <select id="prod-category" class="w-full px-3 py-2 border rounded-lg text-sm">
+                            <option value="Classic Fit">Classic Fit</option>
+                            <option value="Slim Fit">Slim Fit</option>
+                            <option value="Custom Slim Fit">Custom Slim Fit</option>
+                            <option value="Limited Edition">Limited Edition</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">สีเสื้อ & ไซส์</label>
+                        <div class="flex gap-1">
+                            <input type="text" id="prod-color" required placeholder="Navy/Gold" class="w-2/3 px-2 py-2 border rounded-lg text-sm">
+                            <select id="prod-size" class="w-1/3 px-1 py-2 border rounded-lg text-sm">
+                                <option>S</option><option selected>M</option><option>L</option><option>XL</option><option>XXL</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ราคา (บาท) / สต็อก</label>
+                        <div class="flex gap-1">
+                            <input type="number" id="prod-price" required min="1" placeholder="ราคา" class="w-1/2 px-2 py-2 border rounded-lg text-sm">
+                            <input type="number" id="prod-stock" required min="0" placeholder="จำนวน" class="w-1/2 px-2 py-2 border rounded-lg text-sm">
+                        </div>
+                    </div>
+                    <div class="flex items-end gap-2">
+                        <button type="submit" class="w-full py-2 bg-[#0F1E36] text-white rounded-lg text-sm font-semibold hover:bg-[#1C355E]">บันทึก</button>
+                        <button type="button" onclick="cancelEdit()" id="cancel-edit-btn" class="hidden py-2 px-3 bg-slate-200 rounded-lg text-sm">ยกเลิก</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Inventory Table -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-[#0F1E36] text-white text-xs uppercase">
+                        <tr>
+                            <th class="px-4 py-3">รุ่นสินค้า</th>
+                            <th class="px-4 py-3">ทรงเสื้อ</th>
+                            <th class="px-4 py-3">สี / ไซส์</th>
+                            <th class="px-4 py-3 text-right">ราคา</th>
+                            <th class="px-4 py-3 text-center">คงเหลือ</th>
+                            <th class="px-4 py-3 text-center">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-product-table" class="divide-y divide-slate-200"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ================= VIEW 3: HISTORY & SLIPS ================= -->
+        <div id="view-history" class="hidden space-y-4">
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <h2 class="text-lg font-bold text-[#0F1E36] mb-4">🧾 ประวัติการขายและตรวจสอบสลิปโอนเงิน</h2>
+                <div id="sales-history-list" class="space-y-3">
+                    <p class="text-slate-400 text-sm text-center py-6">ยังไม่มีประวัติการขาย</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ================= PAYMENT MODAL ================= -->
+    <div id="payment-modal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex justify-between items-center border-b pb-3 mb-4">
+                <h3 class="text-lg font-bold text-[#0F1E36]">💳 ชำระเงิน</h3>
+                <button onclick="closePaymentModal()" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+            </div>
+
+            <div class="bg-[#0F1E36] text-white p-4 rounded-xl text-center mb-4">
+                <p class="text-xs text-[#C5A059]">ยอดที่ต้องชำระสุทธิ</p>
+                <p id="modal-total-amount" class="text-3xl font-bold mt-1">฿0.00</p>
+            </div>
+
+            <!-- Payment Method Tabs -->
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <button onclick="selectPayMethod('cash')" id="pay-tab-cash" class="py-2 rounded-lg text-xs font-semibold border-2 border-[#0F1E36] bg-[#0F1E36] text-white">💵 เงินสด</button>
+                <button onclick="selectPayMethod('qr')" id="pay-tab-qr" class="py-2 rounded-lg text-xs font-semibold border-2 border-slate-200 text-slate-700">📱 QR Code</button>
+                <button onclick="selectPayMethod('slip')" id="pay-tab-slip" class="py-2 rounded-lg text-xs font-semibold border-2 border-slate-200 text-slate-700">🧾 แนบสลิป</button>
+            </div>
+
+            <!-- Cash Section -->
+            <div id="pay-section-cash" class="space-y-3">
+                <label class="block text-xs font-medium text-slate-600">รับเงินสดมา (บาท)</label>
+                <input type="number" id="cash-received" oninput="calculateChange()" class="w-full px-4 py-2.5 border rounded-xl text-lg font-bold text-right" placeholder="0.00">
+                <div class="flex justify-between items-center bg-slate-100 p-3 rounded-xl">
+                    <span class="text-sm font-medium">เงินทอน:</span>
+                    <span id="cash-change" class="text-xl font-bold text-emerald-600">฿0.00</span>
+                </div>
+            </div>
+
+            <!-- QR Section -->
+            <div id="pay-section-qr" class="hidden text-center space-y-3">
+                <div class="border-2 border-[#0F1E36] rounded-xl p-4 inline-block bg-white">
+                    <div class="bg-[#113566] text-white text-xs font-bold py-1 px-3 rounded mb-2">THAI QR PROMPTPAY</div>
+                    <img id="qr-image" src="" alt="PromptPay QR" class="w-44 h-44 mx-auto">
+                    <p class="text-xs text-slate-500 mt-2">ร้าน POLO BIG PONY BOUTIQUE</p>
+                </div>
+            </div>
+
+            <!-- Slip Section -->
+            <div id="pay-section-slip" class="hidden space-y-3">
+                <label class="block text-xs font-medium text-slate-600">อัปโหลดรูปภาพสลิปโอนเงิน</label>
+                <input type="file" id="slip-upload" accept="image/*" onchange="previewSlip(event)" class="w-full text-xs border rounded-lg p-2">
+                <div id="slip-preview-box" class="hidden text-center border rounded-xl p-2 bg-slate-50">
+                    <img id="slip-preview-img" src="" class="max-h-44 mx-auto rounded">
+                </div>
+            </div>
+
+            <button onclick="confirmOrder()" class="w-full mt-5 py-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow">
+                ✅ ยืนยันการชำระเงิน & ออกใบเสร็จ
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= RECEIPT MODAL ================= -->
+    <div id="receipt-modal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div id="receipt-print-area" class="text-xs font-mono space-y-2 text-slate-800">
+                <div class="text-center border-b border-dashed pb-3">
+                    <h4 class="font-bold text-base">POLO BIG PONY</h4>
+                    <p>Siam Paragon Flagship Boutique</p>
+                    <p id="rec-date" class="text-[11px] text-slate-500 mt-1"></p>
+                    <p id="rec-id" class="text-[11px] font-bold"></p>
+                </div>
+                <div id="rec-items" class="space-y-1 border-b border-dashed py-2"></div>
+                <div class="space-y-1 pt-1">
+                    <div class="flex justify-between"><span>Subtotal:</span><span id="rec-sub"></span></div>
+                    <div class="flex justify-between"><span>VAT 7%:</span><span id="rec-vat"></span></div>
+                    <div class="flex justify-between font-bold text-sm"><span>TOTAL:</span><span id="rec-total"></span></div>
+                    <div class="flex justify-between text-slate-600 pt-1"><span>ชำระโดย:</span><span id="rec-method"></span></div>
+                </div>
+                <p class="text-center text-[11px] pt-3 border-t border-dashed">ขอบคุณที่ใช้บริการ POLO BIG PONY</p>
+            </div>
+            <div class="flex gap-2 mt-5">
+                <button onclick="window.print()" class="flex-1 py-2 bg-[#0F1E36] text-white rounded-lg text-sm font-medium">🖨️ พิมพ์ใบเสร็จ</button>
+                <button onclick="closeReceiptModal()" class="flex-1 py-2 bg-slate-200 text-slate-800 rounded-lg text-sm font-medium">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const defaultProducts = [
+            { id: 1, name: "Big Pony Mesh Polo", category: "Classic Fit", color: "Navy / Gold Pony", size: "M", price: 4900, stock: 12, hex: "#0F1E36", ponyHex: "#C5A059" },
+            { id: 2, name: "Big Pony Crest Polo", category: "Slim Fit", color: "White / Navy Pony", size: "L", price: 5200, stock: 8, hex: "#F8FAFC", ponyHex: "#0F1E36" },
+            { id: 3, name: "Custom Slim Big Pony", category: "Custom Slim Fit", color: "Burgundy / White Pony", size: "M", price: 4900, stock: 10, hex: "#800020", ponyHex: "#FFFFFF" },
+            { id: 4, name: "Triple-Pony Team Polo", category: "Limited Edition", color: "Black / Gold Pony", size: "XL", price: 6500, stock: 5, hex: "#18181B", ponyHex: "#EAB308" },
+            { id: 5, name: "Heritage Big Pony No.3", category: "Classic Fit", color: "Forest Green / Red", size: "L", price: 5400, stock: 7, hex: "#14532D", ponyHex: "#EF4444" },
+            { id: 6, name: "Wimbledon Edition Polo", category: "Limited Edition", color: "Royal Blue / White", size: "S", price: 6900, stock: 4, hex: "#1D4ED8", ponyHex: "#FFFFFF" }
+        ];
+
+        let products = JSON.parse(localStorage.getItem('polo_products')) || [...defaultProducts];
+        let salesHistory = JSON.parse(localStorage.getItem('polo_sales')) || [];
+        let cart = [];
+        let currentCategory = 'ALL';
+        let currentPayMethod = 'cash';
+        let currentSlipDataUrl = '';
+
+        function saveStorage() {
+            localStorage.setItem('polo_products', JSON.stringify(products));
+            localStorage.setItem('polo_sales', JSON.stringify(salesHistory));
+        }
+
+        function switchTab(tab) {
+            ['pos', 'admin', 'history'].forEach(t => {
+                document.getElementById('view-' + t).classList.add('hidden');
+                document.getElementById('tab-' + t).className = "px-4 py-2 rounded-lg text-sm font-medium bg-[#1A2F50] text-white hover:bg-[#25406B] transition";
+            });
+            document.getElementById('view-' + tab).classList.remove('hidden');
+            document.getElementById('tab-' + tab).className = "px-4 py-2 rounded-lg text-sm font-medium bg-[#C5A059] text-[#0F1E36] font-semibold transition";
+            if (tab === 'admin') renderAdmin();
+            if (tab === 'history') renderHistory();
+        }
+
+        function filterCategory(cat) {
+            currentCategory = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                btn.className = btn.innerText.includes(cat === 'ALL' ? 'ทั้งหมด' : cat.replace(' Fit', ''))
+                    ? "cat-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#0F1E36] text-white"
+                    : "cat-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200";
+            });
+            renderPOS();
+        }
+
+        function getPoloSVG(bgHex, ponyHex) {
+            return `<svg viewBox="0 0 120 120" class="w-24 h-24 mx-auto drop-shadow">
+                <path d="M35 22 L48 16 L72 16 L85 22 L105 38 L94 52 L82 44 L82 102 L38 102 L38 44 L26 52 L15 38 Z" fill="${bgHex}" stroke="#CBD5E1" stroke-width="2"/>
+                <path d="M48 16 L60 32 L72 16" fill="none" stroke="#CBD5E1" stroke-width="2"/>
+                <circle cx="70" cy="46" r="6" fill="${ponyHex}"/>
+                <path d="M67 42 L74 37" stroke="${ponyHex}" stroke-width="2"/>
+            </svg>`;
+        }
+
+        function renderPOS() {
+            const keyword = document.getElementById('search-input').value.toLowerCase();
+            const grid = document.getElementById('pos-product-grid');
+            const filtered = products.filter(p => {
+                const matchCat = currentCategory === 'ALL' || p.category === currentCategory;
+                const matchKey = p.name.toLowerCase().includes(keyword) || p.color.toLowerCase().includes(keyword) || p.size.toLowerCase().includes(keyword);
+                return matchCat && matchKey;
+            });
+
+            grid.innerHTML = filtered.map(p => `
+                <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between hover:shadow-md transition">
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">${p.category}</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-[#0F1E36] text-[#C5A059]">Size ${p.size}</span>
+                        </div>
+                        <div class="py-2 bg-slate-50 rounded-lg mb-3">
+                            ${getPoloSVG(p.hex || '#0F1E36', p.ponyHex || '#C5A059')}
+                        </div>
+                        <h3 class="font-bold text-slate-800 text-sm">${p.name}</h3>
+                        <p class="text-xs text-slate-500">${p.color}</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t flex items-center justify-between">
+                        <div>
+                            <p class="font-bold text-[#0F1E36]">฿${p.price.toLocaleString()}</p>
+                            <p class="text-[11px] ${p.stock > 0 ? 'text-emerald-600' : 'text-red-500'}">คงเหลือ ${p.stock} ตัว</p>
+                        </div>
+                        <button onclick="addToCart(${p.id})" ${p.stock <= 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0F1E36] text-white hover:bg-[#1C355E] disabled:bg-slate-300">
+                            + เพิ่ม
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addToCart(id) {
+            const prod = products.find(p => p.id === id);
+            if (!prod || prod.stock <= 0) return;
+            const item = cart.find(c => c.id === id);
+            if (item) {
+                if (item.qty < prod.stock) item.qty++;
+                else alert('สินค้าในสต็อกไม่เพียงพอ');
+            } else {
+                cart.push({ ...prod, qty: 1 });
+            }
+            renderCart();
+        }
+
+        function updateQty(id, delta) {
+            const idx = cart.findIndex(c => c.id === id);
+            if (idx === -1) return;
+            const prod = products.find(p => p.id === id);
+            const newQty = cart[idx].qty + delta;
+            if (newQty <= 0) cart.splice(idx, 1);
+            else if (newQty <= prod.stock) cart[idx].qty = newQty;
+            renderCart();
+        }
+
+        function clearCart() {
+            cart = [];
+            renderCart();
+        }
+
+        function getTotals() {
+            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const useVat = document.getElementById('vat-toggle').checked;
+            const vat = useVat ? subtotal * 0.07 : 0;
+            const total = subtotal + vat;
+            return { subtotal, vat, total };
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cart-items');
+            if (cart.length === 0) {
+                container.innerHTML = '<p class="text-center text-slate-400 text-sm py-8">ยังไม่มีสินค้าในตะกร้า</p>';
+                document.getElementById('checkout-btn').disabled = true;
+            } else {
+                document.getElementById('checkout-btn').disabled = false;
+                container.innerHTML = cart.map(item => `
+                    <div class="flex justify-between items-center bg-slate-50 p-2.5 rounded-lg border">
+                        <div class="text-xs">
+                            <p class="font-bold text-slate-800">${item.name} (${item.size})</p>
+                            <p class="text-slate-500">฿${item.price.toLocaleString()} x ${item.qty}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="updateQty(${item.id}, -1)" class="w-6 h-6 rounded bg-slate-200 font-bold">-</button>
+                            <span class="text-xs font-bold w-4 text-center">${item.qty}</span>
+                            <button onclick="updateQty(${item.id}, 1)" class="w-6 h-6 rounded bg-[#0F1E36] text-white font-bold">+</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            const { subtotal, vat, total } = getTotals();
+            document.getElementById('cart-subtotal').innerText = '฿' + subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
+            document.getElementById('cart-vat').innerText = '฿' + vat.toLocaleString(undefined, {minimumFractionDigits: 2});
+            document.getElementById('cart-total').innerText = '฿' + total.toLocaleString(undefined, {minimumFractionDigits: 2});
+        }
+
+        function openPaymentModal() {
+            const { total } = getTotals();
+            document.getElementById('modal-total-amount').innerText = '฿' + total.toLocaleString(undefined, {minimumFractionDigits: 2});
+            document.getElementById('cash-received').value = '';
+            document.getElementById('cash-change').innerText = '฿0.00';
+            document.getElementById('qr-image').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=PROMPTPAY-POLO-${total.toFixed(2)}`;
+            currentSlipDataUrl = '';
+            document.getElementById('slip-preview-box').classList.add('hidden');
+            selectPayMethod('cash');
+            document.getElementById('payment-modal').classList.replace('hidden', 'flex');
+        }
+
+        function closePaymentModal() {
+            document.getElementById('payment-modal').classList.replace('flex', 'hidden');
+        }
+
+        function selectPayMethod(method) {
+            currentPayMethod = method;
+            ['cash', 'qr', 'slip'].forEach(m => {
+                document.getElementById('pay-section-' + m).classList.add('hidden');
+                document.getElementById('pay-tab-' + m).className = "py-2 rounded-lg text-xs font-semibold border-2 border-slate-200 text-slate-700";
+            });
+            document.getElementById('pay-section-' + method).classList.remove('hidden');
+            document.getElementById('pay-tab-' + method).className = "py-2 rounded-lg text-xs font-semibold border-2 border-[#0F1E36] bg-[#0F1E36] text-white";
+        }
+
+        function calculateChange() {
+            const { total } = getTotals();
+            const received = parseFloat(document.getElementById('cash-received').value) || 0;
+            const change = Math.max(0, received - total);
+            document.getElementById('cash-change').innerText = '฿' + change.toLocaleString(undefined, {minimumFractionDigits: 2});
+        }
+
+        function previewSlip(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                currentSlipDataUrl = e.target.result;
+                document.getElementById('slip-preview-img').src = currentSlipDataUrl;
+                document.getElementById('slip-preview-box').classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function confirmOrder() {
+            const { subtotal, vat, total } = getTotals();
+            if (currentPayMethod === 'cash') {
+                const received = parseFloat(document.getElementById('cash-received').value) || 0;
+                if (received < total) return alert('กรุณาระบุจำนวนเงินสดให้ครบถ้วน');
+            }
+            if (currentPayMethod === 'slip' && !currentSlipDataUrl) {
+                return alert('กรุณาแนบรูปภาพสลิปโอนเงิน');
+            }
+
+            // Cut Stock
+            cart.forEach(item => {
+                const prod = products.find(p => p.id === item.id);
+                if (prod) prod.stock -= item.qty;
+            });
+
+            const methodLabel = currentPayMethod === 'cash' ? 'เงินสด (Cash)' : currentPayMethod === 'qr' ? 'QR PromptPay' : 'โอนเงิน (แนบสลิป)';
+            const order = {
+                id: 'INV-' + Date.now().toString().slice(-6),
+                date: new Date().toLocaleString('th-TH'),
+                items: [...cart],
+                subtotal, vat, total,
+                method: methodLabel,
+                slip: currentSlipDataUrl
+            };
+
+            salesHistory.unshift(order);
+            saveStorage();
+            closePaymentModal();
+            showReceipt(order);
+            clearCart();
+            renderPOS();
+        }
+
+        function showReceipt(order) {
+            document.getElementById('rec-date').innerText = order.date;
+            document.getElementById('rec-id').innerText = 'Receipt No: ' + order.id;
+            document.getElementById('rec-items').innerHTML = order.items.map(i => `
+                <div class="flex justify-between">
+                    <span>${i.name} (${i.size}) x${i.qty}</span>
+                    <span>฿${(i.price * i.qty).toLocaleString()}</span>
+                </div>
+            `).join('');
+            document.getElementById('rec-sub').innerText = '฿' + order.subtotal.toFixed(2);
+            document.getElementById('rec-vat').innerText = '฿' + order.vat.toFixed(2);
+            document.getElementById('rec-total').innerText = '฿' + order.total.toFixed(2);
+            document.getElementById('rec-method').innerText = order.method;
+            document.getElementById('receipt-modal').classList.replace('hidden', 'flex');
+        }
+
+        function closeReceiptModal() {
+            document.getElementById('receipt-modal').classList.replace('flex', 'hidden');
+        }
+
+        // ================= ADMIN FUNCTIONS =================
+        function renderAdmin() {
+            const totalRev = salesHistory.reduce((s, o) => s + o.total, 0);
+            const totalStock = products.reduce((s, p) => s + p.stock, 0);
+            document.getElementById('stat-revenue').innerText = '฿' + totalRev.toLocaleString(undefined, {minimumFractionDigits: 2});
+            document.getElementById('stat-orders').innerText = salesHistory.length + ' บิล';
+            document.getElementById('stat-stock').innerText = totalStock + ' ตัว';
+
+            document.getElementById('admin-product-table').innerHTML = products.map(p => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-medium">${p.name}</td>
+                    <td class="px-4 py-3 text-slate-500">${p.category}</td>
+                    <td class="px-4 py-3">${p.color} <span class="px-1.5 py-0.5 bg-slate-200 rounded text-xs font-bold">${p.size}</span></td>
+                    <td class="px-4 py-3 text-right font-semibold">฿${p.price.toLocaleString()}</td>
+                    <td class="px-4 py-3 text-center font-bold ${p.stock < 5 ? 'text-red-600' : 'text-emerald-600'}">${p.stock}</td>
+                    <td class="px-4 py-3 text-center space-x-2">
+                        <button onclick="editProduct(${p.id})" class="text-blue-600 hover:underline text-xs font-medium">แก้ไข</button>
+                        <button onclick="deleteProduct(${p.id})" class="text-red-600 hover:underline text-xs font-medium">ลบ</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function saveProduct(e) {
+            e.preventDefault();
+            const id = document.getElementById('prod-id').value;
+            const data = {
+                name: document.getElementById('prod-name').value,
+                category: document.getElementById('prod-category').value,
+                color: document.getElementById('prod-color').value,
+                size: document.getElementById('prod-size').value,
+                price: parseFloat(document.getElementById('prod-price').value),
+                stock: parseInt(document.getElementById('prod-stock').value),
+                hex: '#0F1E36',
+                ponyHex: '#C5A059'
+            };
+
+            if (id) {
+                const idx = products.findIndex(p => p.id == id);
+                if (idx !== -1) products[idx] = { ...products[idx], ...data };
+            } else {
+                products.push({ id: Date.now(), ...data });
+            }
+            saveStorage();
+            cancelEdit();
+            renderAdmin();
+            renderPOS();
+        }
+
+        function editProduct(id) {
+            const p = products.find(item => item.id === id);
+            if (!p) return;
+            document.getElementById('form-title').innerText = '✏️ แก้ไขข้อมูลสินค้า';
+            document.getElementById('prod-id').value = p.id;
+            document.getElementById('prod-name').value = p.name;
+            document.getElementById('prod-category').value = p.category;
+            document.getElementById('prod-color').value = p.color;
+            document.getElementById('prod-size').value = p.size;
+            document.getElementById('prod-price').value = p.price;
+            document.getElementById('prod-stock').value = p.stock;
+            document.getElementById('cancel-edit-btn').classList.remove('hidden');
+        }
+
+        function cancelEdit() {
+            document.getElementById('form-title').innerText = '➕ เพิ่มเสื้อโปโลรุ่นใหม่';
+            document.getElementById('prod-id').value = '';
+            document.querySelector('#view-admin form').reset();
+            document.getElementById('cancel-edit-btn').classList.add('hidden');
+        }
+
+        function deleteProduct(id) {
+            if (!confirm('ยืนยันการลบสินค้ารายการนี้?')) return;
+            products = products.filter(p => p.id !== id);
+            saveStorage();
+            renderAdmin();
+            renderPOS();
+        }
+
+        function resetDefaultData() {
+            if (!confirm('รีเซ็ตรายการเสื้อโปโลกลับเป็นค่าเริ่มต้น?')) return;
+            products = [...defaultProducts];
+            saveStorage();
+            renderAdmin();
+            renderPOS();
+        }
+
+        // ================= HISTORY FUNCTIONS =================
+        function renderHistory() {
+            const list = document.getElementById('sales-history-list');
+            if (salesHistory.length === 0) {
+                list.innerHTML = '<p class="text-slate-400 text-sm text-center py-6">ยังไม่มีประวัติการขาย</p>';
+                return;
+            }
+            list.innerHTML = salesHistory.map((o, idx) => `
+                <div class="border rounded-xl p-4 flex flex-wrap justify-between items-center gap-4 hover:bg-slate-50">
+                    <div>
+                        <p class="font-bold text-[#0F1E36]">${o.id} <span class="text-xs font-normal text-slate-500">(${o.date})</span></p>
+                        <p class="text-xs text-slate-600 mt-1">ชำระโดย: <span class="font-semibold">${o.method}</span> | ยอดสุทธิ: <span class="font-bold text-[#800020]">฿${o.total.toLocaleString()}</span></p>
+                    </div>
+                    <div class="flex gap-2">
+                        ${o.slip ? `<a href="${o.slip}" target="_blank" class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 text-xs font-semibold">🖼️ ดูสลิปโอนเงิน</a>` : ''}
+                        <button onclick='showReceipt(salesHistory[${idx}])' class="px-3 py-1.5 rounded-lg bg-[#0F1E36] text-white text-xs font-semibold">🧾 ดูใบเสร็จ</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Init
+        renderPOS();
+        renderCart();
+    </script>
+</body>
+</html>
